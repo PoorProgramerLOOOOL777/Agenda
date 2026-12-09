@@ -345,7 +345,8 @@
             <div class="form-row">
                 <div class="field">
                     <label for="taskDate">Fecha *</label>
-                    <input id="taskDate" name="date" type="date" required>
+                    <input id="taskDate" name="date" type="text" inputmode="numeric" placeholder="DD/MM/AAAA" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" autocomplete="off" aria-describedby="dateHint" required>
+                    <p class="field-hint" id="dateHint">Día / mes / año</p>
                 </div>
                 <div class="field">
                     <label for="taskTime">Hora</label>
@@ -401,6 +402,24 @@
                 return `${year}-${month}-${day}`;
             }
 
+            function dateInputToISO(value) {
+                const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
+                if (!match) return "";
+                const day = Number(match[1]);
+                const month = Number(match[2]);
+                const year = Number(match[3]);
+                const date = new Date(0);
+                date.setHours(12, 0, 0, 0);
+                date.setFullYear(year, month - 1, day);
+                if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return "";
+                return localDateString(date);
+            }
+
+            function formatDateInput(value) {
+                const [year, month, day] = value.split("-");
+                return `${day}/${month}/${year}`;
+            }
+
             function parseLocalDate(value, time) {
                 const [year, month, day] = value.split("-").map(Number);
                 const [hours, minutes] = (time || "09:00").split(":").map(Number);
@@ -451,7 +470,8 @@
 
             function formatDate(dateString) {
                 const date = parseLocalDate(dateString, "12:00");
-                return new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long" }).format(date);
+                const weekday = new Intl.DateTimeFormat("es", { weekday: "long" }).format(date);
+                return `${weekday}, ${formatDateInput(dateString)}`;
             }
 
             function reminderLabel(days) {
@@ -566,8 +586,8 @@
                 el("dialogTitle").textContent = task ? "Editar tarea" : "Nueva tarea";
                 el("saveButton").textContent = task ? "Guardar cambios" : "Guardar tarea";
                 el("taskTitle").value = task ? task.title : "";
-                el("taskDate").value = task ? task.date : localDateString(new Date());
-                el("taskDate").min = task ? "" : localDateString(new Date());
+                el("taskDate").value = task ? formatDateInput(task.date) : formatDateInput(localDateString(new Date()));
+                el("taskDate").setCustomValidity("");
                 el("taskTime").value = task ? (task.time || "09:00") : "09:00";
                 el("taskReminder").value = String(task ? task.reminderDays : 0);
                 el("taskNotes").value = task ? (task.notes || "") : "";
@@ -646,13 +666,22 @@
 
             async function saveForm(event) {
                 event.preventDefault();
+                const dateField = el("taskDate");
+                const normalizedDate = dateInputToISO(dateField.value);
+                if (dateField.value.trim() && !normalizedDate) {
+                    dateField.setCustomValidity("Escribe una fecha válida en formato DD/MM/AAAA.");
+                } else if (normalizedDate && !el("taskId").value && normalizedDate < localDateString(new Date())) {
+                    dateField.setCustomValidity("La fecha no puede ser anterior a hoy.");
+                } else {
+                    dateField.setCustomValidity("");
+                }
                 if (!form.reportValidity()) return;
                 const id = el("taskId").value;
                 const existing = id ? state.tasks.find((task) => task.id === id) : null;
                 const task = {
                     id: id || (window.crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`),
                     title: el("taskTitle").value.trim(),
-                    date: el("taskDate").value,
+                    date: normalizedDate,
                     time: el("taskTime").value || "09:00",
                     reminderDays: Number(el("taskReminder").value),
                     notes: el("taskNotes").value.trim(),
@@ -765,9 +794,8 @@
 
             function initialize() {
                 loadTasks();
-                el("todayLabel").textContent = new Intl.DateTimeFormat("es", {
-                    weekday: "long", day: "numeric", month: "long", year: "numeric"
-                }).format(new Date());
+                const today = new Date();
+                el("todayLabel").textContent = `${new Intl.DateTimeFormat("es", { weekday: "long" }).format(today)}, ${formatDateInput(localDateString(today))}`;
                 render();
                 updateNotificationButton();
                 document.querySelectorAll("[data-open-form]").forEach((button) => button.addEventListener("click", () => openForm(null)));
@@ -782,6 +810,7 @@
                 });
                 el("taskList").addEventListener("click", onTaskListClick);
                 el("taskImages").addEventListener("change", (event) => addSelectedImages(event.target.files));
+                el("taskDate").addEventListener("input", () => el("taskDate").setCustomValidity(""));
                 el("imagePreviewList").addEventListener("click", (event) => {
                     const button = event.target.closest("[data-remove-image]");
                     if (button) setFormImages(state.images.filter((_, index) => index !== Number(button.dataset.removeImage)));
