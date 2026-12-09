@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f6f7f4">
+    <title>Agenda | Día a día</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --ink: #26332e;
+            --muted: #78827d;
+            --paper: #ffffff;
+            --canvas: #f6f7f4;
+            --line: #e8ebe6;
+            --green: #537763;
+            --green-dark: #3e624d;
+            --green-soft: #eaf1eb;
+            --orange: #e4a36a;
+            --shadow: 0 16px 45px rgba(37, 54, 43, .07);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            min-width: 320px;
+            min-height: 100vh;
+            margin: 0;
+            background: var(--canvas);
+            color: var(--ink);
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        button, input, textarea, select { font: inherit; }
+        button { cursor: pointer; }
+        button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+            outline: 3px solid rgba(83, 119, 99, .28);
+            outline-offset: 2px;
+        }
+
+        .topbar {
+            height: 78px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+            padding: 0 clamp(20px, 5vw, 76px);
+            background: rgba(255, 255, 255, .86);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .brand { display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 750; letter-spacing: -.4px; }
+        .brand-mark {
+            width: 38px; height: 38px; display: grid; place-items: center;
+            border-radius: 13px; background: var(--green); color: white; font-size: 20px;
+        }
+
+        .top-actions { display: flex; align-items: center; gap: 12px; }
+        .icon-button, .notify-button, .primary-button, .secondary-button, .text-button {
+            border: 0;
+            transition: background .18s ease, transform .18s ease, color .18s ease;
+        }
+        .notify-button {
+            display: inline-flex; align-items: center; gap: 9px;
+            padding: 11px 15px; border: 1px solid var(--line); border-radius: 12px;
+            background: white; color: var(--ink); font-size: 13px; font-weight: 650;
+        }
+        .notify-button:hover, .secondary-button:hover { background: var(--green-soft); }
+        .primary-button {
+            display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+            padding: 12px 17px; border-radius: 12px; background: var(--green); color: white;
+            font-size: 14px; font-weight: 700; box-shadow: 0 7px 16px rgba(83, 119, 99, .18);
+        }
+        .primary-button:hover { background: var(--green-dark); transform: translateY(-1px); }
+        .small-plus { font-size: 19px; line-height: 12px; font-weight: 400; }
+
+        .layout {
+            width: min(1240px, calc(100% - 48px));
+            display: grid;
+            grid-template-columns: 220px minmax(0, 1fr);
+            gap: clamp(28px, 4vw, 58px);
+            margin: 42px auto 80px;
+        }
+
+        .sidebar { padding-top: 9px; }
+        .side-label {
+            margin: 0 0 15px 12px; color: #a0a9a3;
+            font-size: 10px; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase;
+        }
+        .nav-list { display: grid; gap: 5px; }
+        .nav-item {
+            width: 100%; display: flex; align-items: center; gap: 12px;
+            padding: 12px; border: 0; border-radius: 12px; background: transparent;
+            color: #738078; text-align: left; font-size: 14px; font-weight: 620;
+        }
+        .nav-item:hover { background: #edf0eb; color: var(--ink); }
+        .nav-item[aria-current="page"] { background: var(--green-soft); color: var(--green-dark); }
+        .nav-icon { width: 20px; text-align: center; font-size: 17px; }
+        .nav-count { margin-left: auto; color: #9aa39d; font-size: 12px; font-weight: 600; }
+        .side-note {
+            margin-top: 38px; padding: 17px; border: 1px solid #e6e9e2;
+            border-radius: 16px; background: #f0f2ed; color: #737e75;
+            font-size: 12px; line-height: 1.6;
+        }
+        .side-note strong { display: block; margin-bottom: 6px; color: #47574c; font-size: 13px; }
+
+        main { min-width: 0; }
+        .welcome {
+            display: flex; justify-content: space-between; align-items: end;
+            gap: 20px; margin-bottom: 28px;
+        }
+        .eyebrow { margin: 0 0 9px; color: var(--green); font-size: 12px; font-weight: 750; letter-spacing: .5px; }
+        h1 { margin: 0; font-size: clamp(27px, 4vw, 36px); letter-spacing: -1.3px; line-height: 1.15; }
+        .welcome-copy { margin: 9px 0 0; color: var(--muted); font-size: 14px; }
+        .date-pill {
+            flex: 0 0 auto; padding: 11px 14px; border: 1px solid var(--line);
+            border-radius: 12px; background: white; color: #67736a; font-size: 12px; font-weight: 650;
+        }
+
+        .stats {
+            display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px; margin-bottom: 32px;
+        }
+        .stat-card {
+            min-height: 104px; display: flex; align-items: center; gap: 14px;
+            padding: 18px; border: 1px solid var(--line); border-radius: 16px;
+            background: var(--paper); box-shadow: 0 5px 16px rgba(37, 54, 43, .025);
+        }
+        .stat-icon {
+            width: 42px; height: 42px; display: grid; place-items: center; flex: 0 0 auto;
+            border-radius: 13px; background: #f1f3ed; font-size: 19px;
+        }
+        .stat-card:nth-child(2) .stat-icon { background: #fbf0e5; }
+        .stat-card:nth-child(3) .stat-icon { background: #eaf2eb; }
+        .stat-number { display: block; font-size: 22px; font-weight: 760; letter-spacing: -.6px; }
+        .stat-label { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+
+        .section-heading {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 16px; margin-bottom: 15px;
+        }
+        .section-heading h2 { margin: 0; font-size: 18px; letter-spacing: -.4px; }
+        .search-box {
+            width: min(240px, 45%); display: flex; align-items: center; gap: 8px;
+            padding: 9px 12px; border: 1px solid var(--line); border-radius: 11px;
+            background: white; color: #89928c;
+        }
+        .search-box input { width: 100%; min-width: 0; border: 0; outline: 0; color: var(--ink); font-size: 12px; }
+        .search-box input:focus-visible { outline: 0; }
+        .search-box:focus-within { outline: 3px solid rgba(83, 119, 99, .2); }
+
+        .task-list { display: grid; gap: 12px; }
+        .task-card {
+            position: relative; display: grid; grid-template-columns: 5px minmax(0, 1fr);
+            overflow: hidden; border: 1px solid var(--line); border-radius: 16px;
+            background: var(--paper); box-shadow: 0 6px 20px rgba(37, 54, 43, .025);
+            transition: box-shadow .18s ease, transform .18s ease;
+        }
+        .task-card:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
+        .task-accent { background: #c9d8c9; }
+        .task-card.is-today .task-accent { background: var(--orange); }
+        .task-card.is-done { opacity: .7; }
+        .task-content { min-width: 0; padding: 17px 18px 16px; }
+        .task-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+        .task-main { min-width: 0; display: flex; gap: 12px; }
+        .check-button {
+            width: 21px; height: 21px; flex: 0 0 auto; margin-top: 1px; display: grid; place-items: center;
+            border: 1.5px solid #c8d0ca; border-radius: 7px; background: white; color: white;
+        }
+        .check-button:hover { border-color: var(--green); }
+        .is-done .check-button { border-color: var(--green); background: var(--green); }
+        .task-title { overflow-wrap: anywhere; margin: 0; font-size: 15px; font-weight: 720; line-height: 1.35; }
+        .is-done .task-title { text-decoration: line-through; color: #7f8982; }
+        .task-date { margin: 6px 0 0; color: #829087; font-size: 11px; }
+        .task-note { margin: 12px 0 0 33px; color: #67736b; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .task-images { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0 33px; }
+        .task-image { width: 72px; height: 60px; object-fit: cover; border-radius: 9px; background: #edf0eb; }
+        .task-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 13px 0 0 33px; }
+        .tag { padding: 5px 8px; border-radius: 7px; background: #f2f4f0; color: #78837b; font-size: 10px; font-weight: 650; }
+        .tag.reminder { background: #fbf1e7; color: #a97447; }
+        .task-actions { display: flex; gap: 5px; flex: 0 0 auto; }
+        .icon-button { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; background: transparent; color: #89938c; font-size: 15px; }
+        .icon-button:hover { background: #f1f3ef; color: var(--ink); }
+        .icon-button.delete:hover { background: #faeeee; color: #b34a4a; }
+
+        .empty-state {
+            padding: 55px 20px; border: 1px dashed #d9e0d9; border-radius: 17px;
+            background: rgba(255,255,255,.55); text-align: center;
+        }
+        .empty-icon { width: 54px; height: 54px; display: grid; place-items: center; margin: 0 auto 15px; border-radius: 18px; background: var(--green-soft); font-size: 24px; }
+        .empty-state h3 { margin: 0; font-size: 16px; }
+        .empty-state p { margin: 7px 0 17px; color: var(--muted); font-size: 13px; }
+        .empty-state .primary-button { padding: 10px 14px; font-size: 12px; }
+
+        dialog {
+            width: min(520px, calc(100% - 28px)); max-height: min(90vh, 780px);
+            padding: 0; border: 0; border-radius: 19px; background: white; color: var(--ink);
+            box-shadow: 0 25px 80px rgba(30, 45, 35, .22);
+        }
+        dialog::backdrop { background: rgba(30, 42, 34, .42); backdrop-filter: blur(3px); }
+        .dialog-header { display: flex; align-items: center; justify-content: space-between; padding: 22px 24px 16px; border-bottom: 1px solid var(--line); }
+        .dialog-header h2 { margin: 0; font-size: 19px; letter-spacing: -.4px; }
+        .dialog-body { padding: 20px 24px 24px; overflow-y: auto; }
+        .field { display: grid; gap: 7px; margin-bottom: 16px; }
+        .field label { color: #56635a; font-size: 12px; font-weight: 700; }
+        .field input, .field textarea, .field select {
+            width: 100%; padding: 11px 12px; border: 1px solid #dfe5df; border-radius: 10px;
+            background: white; color: var(--ink); font-size: 13px;
+        }
+        .field textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
+        .field input::placeholder, .field textarea::placeholder { color: #a3aca5; }
+        .field-hint { margin: -2px 0 0; color: #909a92; font-size: 10px; line-height: 1.45; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+        .upload-label {
+            display: flex; align-items: center; gap: 10px; padding: 12px;
+            border: 1px dashed #cbd6cc; border-radius: 11px; background: #fafbf9; color: #68756c;
+            cursor: pointer; font-size: 12px; font-weight: 650;
+        }
+        .upload-label:hover { border-color: var(--green); background: #f4f8f4; }
+        .upload-label input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+        .image-preview-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+        .image-preview-wrap { position: relative; }
+        .image-preview { width: 66px; height: 58px; object-fit: cover; border-radius: 8px; }
+        .remove-image {
+            position: absolute; top: -6px; right: -6px; width: 20px; height: 20px;
+            border: 0; border-radius: 50%; background: #36463b; color: white; font-size: 13px;
+        }
+        .dialog-actions { display: flex; justify-content: flex-end; gap: 9px; padding-top: 8px; }
+        .secondary-button { padding: 11px 15px; border-radius: 11px; background: #f1f3ef; color: #59665d; font-size: 13px; font-weight: 650; }
+        .dialog-actions .primary-button { min-width: 126px; }
+        .toast {
+            position: fixed; right: 24px; bottom: 24px; z-index: 5;
+            max-width: min(390px, calc(100% - 32px)); padding: 13px 17px;
+            border: 1px solid #dce5dc; border-radius: 12px; background: white;
+            box-shadow: var(--shadow); color: #435248; font-size: 13px; line-height: 1.4;
+            opacity: 0; transform: translateY(10px); pointer-events: none;
+            transition: opacity .2s ease, transform .2s ease;
+        }
+        .toast.visible { opacity: 1; transform: translateY(0); }
+        .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+        @media (max-width: 760px) {
+            .topbar { height: 68px; padding: 0 18px; }
+            .notify-button .button-label { display: none; }
+            .notify-button { width: 40px; height: 40px; justify-content: center; padding: 0; font-size: 17px; }
+            .layout { width: min(100% - 32px, 620px); grid-template-columns: 1fr; gap: 19px; margin-top: 27px; }
+            .sidebar { order: 2; padding: 0; }
+            .side-label, .side-note { display: none; }
+            .nav-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 15px; background: white; }
+            .nav-item { justify-content: center; gap: 5px; padding: 9px 4px; font-size: 10px; }
+            .nav-icon { width: auto; font-size: 15px; }
+            .nav-count { display: none; }
+            main { order: 1; }
+            .welcome { align-items: flex-start; }
+            .welcome .primary-button { width: 42px; height: 42px; padding: 0; flex: 0 0 auto; font-size: 0; }
+            .welcome .primary-button .small-plus { font-size: 22px; }
+            .date-pill { display: none; }
+        }
+        @media (max-width: 480px) {
+            .topbar { gap: 10px; }
+            .brand { font-size: 15px; }
+            .top-actions { gap: 7px; }
+            .top-actions > .primary-button { padding: 10px 12px; font-size: 12px; }
+            .layout { width: calc(100% - 26px); margin-top: 22px; }
+            .stats { gap: 8px; margin-bottom: 25px; }
+            .stat-card { min-height: 89px; gap: 8px; padding: 11px 8px; }
+            .stat-icon { width: 32px; height: 32px; border-radius: 10px; font-size: 15px; }
+            .stat-number { font-size: 18px; }
+            .stat-label { font-size: 9px; line-height: 1.25; }
+            .section-heading { align-items: flex-start; flex-direction: column; }
+            .search-box { width: 100%; }
+            .task-content { padding: 14px 12px; }
+            .task-note, .task-images, .task-meta { margin-left: 32px; }
+            .icon-button { width: 28px; height: 28px; }
+            .form-row { gap: 8px; }
+            .dialog-header { padding: 18px 18px 14px; }
+            .dialog-body { padding: 17px 18px 20px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+        }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span><span>Día a día</span></div>
+        <div class="top-actions">
+            <button class="notify-button" id="notificationButton" type="button" aria-label="Activar notificaciones">
+                <span aria-hidden="true">♧</span><span class="button-label" id="notificationLabel">Activar avisos</span>
+            </button>
+            <button class="primary-button" type="button" data-open-form><span class="small-plus" aria-hidden="true">+</span> Nueva tarea</button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <aside class="sidebar" aria-label="Filtros de agenda">
+            <p class="side-label">Tu espacio</p>
+            <nav class="nav-list">
+                <button class="nav-item" type="button" data-filter="all" aria-current="page"><span class="nav-icon" aria-hidden="true">▦</span> Todas <span class="nav-count" id="countAll">0</span></button>
+                <button class="nav-item" type="button" data-filter="upcoming"><span class="nav-icon" aria-hidden="true">◷</span> Próximas <span class="nav-count" id="countUpcoming">0</span></button>
+                <button class="nav-item" type="button" data-filter="notes"><span class="nav-icon" aria-hidden="true">▤</span> Con notas <span class="nav-count" id="countNotes">0</span></button>
+                <button class="nav-item" type="button" data-filter="done"><span class="nav-icon" aria-hidden="true">✓</span> Hechas <span class="nav-count" id="countDone">0</span></button>
+            </nav>
+            <div class="side-note"><strong>Un paso a la vez 🌱</strong>Anota tus pendientes, agrega una fecha y deja que tu agenda te ayude a recordarlos.</div>
+        </aside>
+
+        <main>
+            <section class="welcome" aria-labelledby="greeting">
+                <div>
+                    <p class="eyebrow">TU AGENDA PERSONAL</p>
+                    <h1 id="greeting">Un día con intención.</h1>
+                    <p class="welcome-copy">Organiza lo que tienes en mente, a tu manera.</p>
+                </div>
+                <div class="date-pill" id="todayLabel"></div>
+                <button class="primary-button" type="button" data-open-form><span class="small-plus" aria-hidden="true">+</span> Nueva tarea</button>
+            </section>
+
+            <section class="stats" aria-label="Resumen de tu agenda">
+                <div class="stat-card"><span class="stat-icon" aria-hidden="true">☷</span><div><span class="stat-number" id="statPending">0</span><span class="stat-label">Pendientes</span></div></div>
+                <div class="stat-card"><span class="stat-icon" aria-hidden="true">☀</span><div><span class="stat-number" id="statToday">0</span><span class="stat-label">Para hoy</span></div></div>
+                <div class="stat-card"><span class="stat-icon" aria-hidden="true">✓</span><div><span class="stat-number" id="statDone">0</span><span class="stat-label">Completadas</span></div></div>
+            </section>
+
+            <section aria-labelledby="listHeading">
+                <div class="section-heading">
+                    <h2 id="listHeading">Todas tus tareas</h2>
+                    <label class="search-box"><span aria-hidden="true">⌕</span><span class="sr-only">Buscar en tu agenda</span><input id="searchInput" type="search" placeholder="Buscar tarea o nota..." autocomplete="off"></label>
+                </div>
+                <div class="task-list" id="taskList" aria-live="polite"></div>
+            </section>
+        </main>
+    </div>
+
+    <dialog id="taskDialog" aria-labelledby="dialogTitle">
+        <div class="dialog-header">
+            <h2 id="dialogTitle">Nueva tarea</h2>
+            <button class="icon-button" id="closeDialog" type="button" aria-label="Cerrar formulario">✕</button>
+        </div>
+        <form class="dialog-body" id="taskForm">
+            <input id="taskId" type="hidden">
+            <div class="field">
+                <label for="taskTitle">¿Qué tienes que hacer? *</label>
+                <input id="taskTitle" name="title" type="text" maxlength="100" placeholder="Ej. Llamar al dentista" required>
+            </div>
+            <div class="form-row">
+                <div class="field">
+                    <label for="taskDate">Fecha *</label>
+                    <input id="taskDate" name="date" type="date" required>
+                </div>
+                <div class="field">
+                    <label for="taskTime">Hora</label>
+                    <input id="taskTime" name="time" type="time" value="09:00">
+                </div>
+            </div>
+            <div class="field">
+                <label for="taskReminder">Recordarme</label>
+                <select id="taskReminder" name="reminder">
+                    <option value="0">El mismo día</option>
+                    <option value="1">1 día antes y el mismo día</option>
+                    <option value="2">2 días antes y el mismo día</option>
+                    <option value="3">3 días antes y el mismo día</option>
+                    <option value="7">1 semana antes y el mismo día</option>
+                </select>
+                <p class="field-hint">Los avisos se enviarán a la hora indicada. Debes permitir las notificaciones del navegador.</p>
+            </div>
+            <div class="field">
+                <label for="taskNotes">Notas</label>
+                <textarea id="taskNotes" name="notes" maxlength="2000" placeholder="Agrega detalles, ideas o cualquier cosa que quieras recordar..."></textarea>
+            </div>
+            <div class="field">
+                <label for="taskImages">Imágenes (opcional)</label>
+                <label class="upload-label" for="taskImages"><span aria-hidden="true">▧</span> Adjuntar imágenes</label>
+                <input id="taskImages" name="images" type="file" accept="image/*" multiple hidden>
+                <p class="field-hint">Las imágenes se guardan en este dispositivo y se optimizan para ocupar menos espacio.</p>
+                <div class="image-preview-list" id="imagePreviewList"></div>
+            </div>
+            <div class="dialog-actions">
+                <button class="secondary-button" id="cancelDialog" type="button">Cancelar</button>
+                <button class="primary-button" id="saveButton" type="submit">Guardar tarea</button>
+            </div>
+        </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+        (() => {
+            "use strict";
+
+            const STORAGE_KEY = "dia-a-dia-agenda-v1";
+            const MAX_IMAGES_PER_TASK = 5;
+            const state = { tasks: [], filter: "all", query: "", images: [], toastTimer: null };
+            const el = (id) => document.getElementById(id);
+            const dialog = el("taskDialog");
+            const form = el("taskForm");
+
+            function localDateString(date) {
+                const year = date.getFullYear();
+                const month = String(date.getMonth() + 1).padStart(2, "0");
+                const day = String(date.getDate()).padStart(2, "0");
+                return `${year}-${month}-${day}`;
+            }
+
+            function parseLocalDate(value, time) {
+                const [year, month, day] = value.split("-").map(Number);
+                const [hours, minutes] = (time || "09:00").split(":").map(Number);
+                return new Date(year, month - 1, day, hours, minutes, 0, 0);
+            }
+
+            function escapeHtml(value) {
+                return String(value).replace(/[&<>"']/g, (character) => ({
+                    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+                })[character]);
+            }
+
+            function loadTasks() {
+                try {
+                    const stored = localStorage.getItem(STORAGE_KEY);
+                    if (stored) {
+                        const parsed = JSON.parse(stored);
+                        if (Array.isArray(parsed)) state.tasks = parsed.filter((task) =>
+                            task && typeof task.id === "string" && typeof task.title === "string" &&
+                            typeof task.date === "string" && Array.isArray(task.images)
+                        );
+                    }
+                } catch (error) {
+                    console.error("No se pudieron cargar las tareas guardadas.", error);
+                    showToast("No se pudieron leer tus tareas guardadas. Revisa el almacenamiento del navegador.");
+                }
+            }
+
+            function persistTasks(tasks) {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+                    state.tasks = tasks;
+                    return true;
+                } catch (error) {
+                    console.error("No se pudieron guardar las tareas.", error);
+                    showToast("No se pudo guardar. El almacenamiento puede estar lleno; intenta quitar alguna imagen.");
+                    return false;
+                }
+            }
+
+            function showToast(message) {
+                const toast = el("toast");
+                toast.textContent = message;
+                toast.classList.add("visible");
+                window.clearTimeout(state.toastTimer);
+                state.toastTimer = window.setTimeout(() => toast.classList.remove("visible"), 4200);
+            }
+
+            function formatDate(dateString) {
+                const date = parseLocalDate(dateString, "12:00");
+                return new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long" }).format(date);
+            }
+
+            function reminderLabel(days) {
+                const count = Number(days);
+                if (!count) return "Aviso el mismo día";
+                return `${count} ${count === 1 ? "día" : "días"} antes + el mismo día`;
+            }
+
+            function visibleTasks() {
+                const today = localDateString(new Date());
+                const query = state.query.trim().toLocaleLowerCase("es");
+                return state.tasks.filter((task) => {
+                    const matchesFilter = state.filter === "all" ||
+                        (state.filter === "upcoming" && !task.completed && task.date >= today) ||
+                        (state.filter === "notes" && Boolean(task.notes && task.notes.trim())) ||
+                        (state.filter === "done" && task.completed);
+                    const matchesQuery = !query ||
+                        `${task.title} ${task.notes || ""}`.toLocaleLowerCase("es").includes(query);
+                    return matchesFilter && matchesQuery;
+                }).sort((a, b) => {
+                    if (a.completed !== b.completed) return a.completed ? 1 : -1;
+                    return a.date.localeCompare(b.date) || (a.time || "09:00").localeCompare(b.time || "09:00");
+                });
+            }
+
+            function renderTask(task) {
+                const isToday = task.date === localDateString(new Date());
+                const imageMarkup = task.images.map((image, index) =>
+                    `<img class="task-image" src="${image}" alt="Imagen ${index + 1} adjunta a ${escapeHtml(task.title)}" loading="lazy">`
+                ).join("");
+                return `
+                    <article class="task-card${isToday ? " is-today" : ""}${task.completed ? " is-done" : ""}">
+                        <div class="task-accent" aria-hidden="true"></div>
+                        <div class="task-content">
+                            <div class="task-top">
+                                <div class="task-main">
+                                    <button class="check-button" type="button" data-action="toggle" data-id="${escapeHtml(task.id)}" aria-label="${task.completed ? "Marcar pendiente" : "Marcar como hecha"}"${task.completed ? ' aria-pressed="true"' : ' aria-pressed="false"'}>${task.completed ? "✓" : ""}</button>
+                                    <div>
+                                        <h3 class="task-title">${escapeHtml(task.title)}</h3>
+                                        <p class="task-date">${escapeHtml(formatDate(task.date))} · ${escapeHtml(task.time || "09:00")}</p>
+                                    </div>
+                                </div>
+                                <div class="task-actions">
+                                    <button class="icon-button" type="button" data-action="edit" data-id="${escapeHtml(task.id)}" aria-label="Editar ${escapeHtml(task.title)}">✎</button>
+                                    <button class="icon-button delete" type="button" data-action="delete" data-id="${escapeHtml(task.id)}" aria-label="Eliminar ${escapeHtml(task.title)}">⌫</button>
+                                </div>
+                            </div>
+                            ${task.notes ? `<p class="task-note">${escapeHtml(task.notes)}</p>` : ""}
+                            ${imageMarkup ? `<div class="task-images">${imageMarkup}</div>` : ""}
+                            <div class="task-meta">
+                                ${isToday && !task.completed ? '<span class="tag reminder">Hoy</span>' : ""}
+                                <span class="tag">${escapeHtml(reminderLabel(task.reminderDays))}</span>
+                                ${task.notes ? '<span class="tag">Nota</span>' : ""}
+                                ${task.images.length ? `<span class="tag">${task.images.length} ${task.images.length === 1 ? "imagen" : "imágenes"}</span>` : ""}
+                            </div>
+                        </div>
+                    </article>`;
+            }
+
+            function render() {
+                const today = localDateString(new Date());
+                const pending = state.tasks.filter((task) => !task.completed);
+                const todayTasks = pending.filter((task) => task.date === today);
+                const upcoming = pending.filter((task) => task.date >= today);
+                const done = state.tasks.filter((task) => task.completed);
+                el("statPending").textContent = pending.length;
+                el("statToday").textContent = todayTasks.length;
+                el("statDone").textContent = done.length;
+                el("countAll").textContent = state.tasks.length;
+                el("countUpcoming").textContent = upcoming.length;
+                el("countNotes").textContent = state.tasks.filter((task) => task.notes && task.notes.trim()).length;
+                el("countDone").textContent = done.length;
+
+                const labels = { all: "Todas tus tareas", upcoming: "Próximas tareas", notes: "Tareas con notas", done: "Tareas hechas" };
+                el("listHeading").textContent = labels[state.filter];
+                document.querySelectorAll(".nav-item").forEach((button) => {
+                    if (button.dataset.filter === state.filter) button.setAttribute("aria-current", "page");
+                    else button.removeAttribute("aria-current");
+                });
+
+                const tasks = visibleTasks();
+                const list = el("taskList");
+                if (tasks.length) {
+                    list.innerHTML = tasks.map(renderTask).join("");
+                    return;
+                }
+
+                const isSearch = Boolean(state.query.trim());
+                const title = isSearch ? "No encontramos coincidencias" :
+                    state.filter === "done" ? "Aún no has completado tareas" :
+                    state.filter === "notes" ? "Todavía no hay notas" :
+                    state.filter === "upcoming" ? "No tienes tareas próximas" : "Tu agenda está despejada";
+                const description = isSearch ? "Prueba con otras palabras o cambia el filtro." :
+                    state.filter === "all" ? "Agrega una tarea, una fecha o una idea para empezar." :
+                    state.filter === "done" ? "Cuando marques una tarea como hecha, aparecerá aquí." :
+                    state.filter === "notes" ? "Escribe una nota al crear una tarea y la verás aquí." :
+                    "Cuando agregues un pendiente con fecha, aparecerá aquí.";
+                list.innerHTML = `<div class="empty-state"><div class="empty-icon" aria-hidden="true">✦</div><h3>${title}</h3><p>${description}</p>${state.filter === "all" && !isSearch ? '<button class="primary-button" type="button" data-open-form><span class="small-plus" aria-hidden="true">+</span> Agregar primera tarea</button>' : ""}</div>`;
+            }
+
+            function setFormImages(images) {
+                state.images = images.slice(0, MAX_IMAGES_PER_TASK);
+                const preview = el("imagePreviewList");
+                preview.innerHTML = state.images.map((image, index) =>
+                    `<div class="image-preview-wrap"><img class="image-preview" src="${image}" alt="Vista previa ${index + 1}"><button class="remove-image" type="button" data-remove-image="${index}" aria-label="Quitar imagen ${index + 1}">×</button></div>`
+                ).join("");
+            }
+
+            function openForm(task) {
+                form.reset();
+                el("taskId").value = task ? task.id : "";
+                el("dialogTitle").textContent = task ? "Editar tarea" : "Nueva tarea";
+                el("saveButton").textContent = task ? "Guardar cambios" : "Guardar tarea";
+                el("taskTitle").value = task ? task.title : "";
+                el("taskDate").value = task ? task.date : localDateString(new Date());
+                el("taskDate").min = task ? "" : localDateString(new Date());
+                el("taskTime").value = task ? (task.time || "09:00") : "09:00";
+                el("taskReminder").value = String(task ? task.reminderDays : 0);
+                el("taskNotes").value = task ? (task.notes || "") : "";
+                setFormImages(task ? task.images : []);
+                dialog.showModal();
+                el("taskTitle").focus();
+            }
+
+            function fileToOptimizedDataUrl(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onerror = () => reject(new Error("No se pudo leer una imagen."));
+                    reader.onload = () => {
+                        const image = new Image();
+                        image.onerror = () => reject(new Error("Uno de los archivos no es una imagen válida."));
+                        image.onload = () => {
+                            const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
+                            const canvas = document.createElement("canvas");
+                            canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                            canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+                            const context = canvas.getContext("2d");
+                            if (!context) {
+                                reject(new Error("No fue posible preparar la imagen en este navegador."));
+                                return;
+                            }
+                            context.fillStyle = "#ffffff";
+                            context.fillRect(0, 0, canvas.width, canvas.height);
+                            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+                            resolve(canvas.toDataURL("image/jpeg", 0.78));
+                        };
+                        image.src = reader.result;
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            async function addSelectedImages(files) {
+                const selected = Array.from(files);
+                const remaining = MAX_IMAGES_PER_TASK - state.images.length;
+                if (selected.length > remaining) showToast(`Puedes adjuntar hasta ${MAX_IMAGES_PER_TASK} imágenes por tarea.`);
+                try {
+                    const optimized = await Promise.all(selected.slice(0, remaining).map(fileToOptimizedDataUrl));
+                    setFormImages(state.images.concat(optimized));
+                } catch (error) {
+                    console.error("No se pudieron procesar las imágenes seleccionadas.", error);
+                    showToast(error.message || "No se pudieron procesar las imágenes.");
+                }
+                el("taskImages").value = "";
+            }
+
+            function updateTask(id, update) {
+                const next = state.tasks.map((task) => task.id === id ? { ...task, ...update } : task);
+                if (persistTasks(next)) render();
+            }
+
+            function onTaskListClick(event) {
+                const button = event.target.closest("button[data-action]");
+                if (!button) return;
+                const task = state.tasks.find((item) => item.id === button.dataset.id);
+                if (!task) return;
+                if (button.dataset.action === "toggle") {
+                    updateTask(task.id, { completed: !task.completed });
+                    showToast(task.completed ? "Tarea marcada como pendiente." : "¡Tarea completada!");
+                } else if (button.dataset.action === "edit") {
+                    openForm(task);
+                } else if (button.dataset.action === "delete") {
+                    if (window.confirm(`¿Eliminar "${task.title}" de tu agenda?`)) {
+                        const next = state.tasks.filter((item) => item.id !== task.id);
+                        if (persistTasks(next)) {
+                            render();
+                            showToast("Tarea eliminada.");
+                        }
+                    }
+                }
+            }
+
+            async function saveForm(event) {
+                event.preventDefault();
+                if (!form.reportValidity()) return;
+                const id = el("taskId").value;
+                const existing = id ? state.tasks.find((task) => task.id === id) : null;
+                const task = {
+                    id: id || (window.crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`),
+                    title: el("taskTitle").value.trim(),
+                    date: el("taskDate").value,
+                    time: el("taskTime").value || "09:00",
+                    reminderDays: Number(el("taskReminder").value),
+                    notes: el("taskNotes").value.trim(),
+                    images: state.images.slice(),
+                    completed: existing ? existing.completed : false,
+                    notifiedFor: existing ? (existing.notifiedFor || []) : []
+                };
+                if (!task.title || !task.date) {
+                    showToast("Escribe una tarea y selecciona una fecha.");
+                    return;
+                }
+                const next = existing
+                    ? state.tasks.map((item) => item.id === id ? task : item)
+                    : state.tasks.concat(task);
+                if (persistTasks(next)) {
+                    dialog.close();
+                    render();
+                    showToast(existing ? "Cambios guardados." : "Tarea agregada a tu agenda.");
+                    checkReminders();
+                }
+            }
+
+            async function enableNotifications() {
+                if (!("Notification" in window)) {
+                    showToast("Este navegador no permite notificaciones web.");
+                    return;
+                }
+                if (Notification.permission === "granted") {
+                    showToast("Los avisos del navegador ya están activados.");
+                    return;
+                }
+                if (Notification.permission === "denied") {
+                    showToast("Las notificaciones están bloqueadas. Actívalas desde los ajustes del navegador.");
+                    return;
+                }
+                try {
+                    const permission = await Notification.requestPermission();
+                    if (permission === "granted") {
+                        showToast("¡Avisos activados! Recibirás recordatorios mientras esta página esté abierta.");
+                        updateNotificationButton();
+                        checkReminders();
+                    } else {
+                        showToast("No se activaron los avisos. Puedes permitirlos desde los ajustes del navegador.");
+                    }
+                } catch (error) {
+                    console.error("No se pudo solicitar permiso para notificaciones.", error);
+                    showToast("No se pudo activar el permiso de notificaciones en este navegador.");
+                }
+                updateNotificationButton();
+            }
+
+            function updateNotificationButton() {
+                const button = el("notificationButton");
+                const label = el("notificationLabel");
+                if (!("Notification" in window)) {
+                    label.textContent = "Avisos no disponibles";
+                    button.disabled = true;
+                    button.title = "Este navegador no permite notificaciones web.";
+                } else if (Notification.permission === "granted") {
+                    label.textContent = "Avisos activados";
+                    button.title = "Los avisos están activados";
+                } else if (Notification.permission === "denied") {
+                    label.textContent = "Avisos bloqueados";
+                    button.title = "Permite las notificaciones desde los ajustes del navegador.";
+                } else {
+                    label.textContent = "Activar avisos";
+                    button.title = "Permite las notificaciones del navegador";
+                }
+            }
+
+            function checkReminders() {
+                if (!("Notification" in window) || Notification.permission !== "granted") return;
+                const now = new Date();
+                const nextTasks = state.tasks.map((task) => {
+                    if (task.completed) return task;
+                    const eventAt = parseLocalDate(task.date, task.time);
+                    const today = localDateString(now);
+                    if (task.date < today) return task;
+                    const isEventDay = task.date === today;
+                    const stages = [Number(task.reminderDays), 0].filter((days, index, list) => list.indexOf(days) === index);
+                    const notifiedFor = Array.isArray(task.notifiedFor) ? task.notifiedFor : [];
+                    let updated = task;
+                    for (const days of stages) {
+                        if (isEventDay && days > 0) continue;
+                        const reminderAt = new Date(eventAt);
+                        reminderAt.setDate(reminderAt.getDate() - days);
+                        const reminderKey = `${task.date}-${task.time || "09:00"}-${days}`;
+                        if (now >= reminderAt && !notifiedFor.includes(reminderKey)) {
+                            const message = days === 0
+                                ? `Es hoy a las ${task.time || "09:00"}.`
+                                : `Es en ${days} ${days === 1 ? "día" : "días"} (${formatDate(task.date)}).`;
+                            try {
+                                new Notification(task.title, {
+                                    body: message,
+                                    tag: `${task.id}-${reminderKey}`,
+                                    icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23537763'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='42' fill='white'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E"
+                                });
+                                updated = { ...updated, notifiedFor: [...notifiedFor, reminderKey] };
+                                showToast(`Recordatorio: ${task.title}`);
+                            } catch (error) {
+                                console.error("No se pudo mostrar un recordatorio.", error);
+                            }
+                            break;
+                        }
+                    }
+                    return updated;
+                });
+                if (nextTasks.some((task, index) => task !== state.tasks[index])) persistTasks(nextTasks);
+            }
+
+            function initialize() {
+                loadTasks();
+                el("todayLabel").textContent = new Intl.DateTimeFormat("es", {
+                    weekday: "long", day: "numeric", month: "long", year: "numeric"
+                }).format(new Date());
+                render();
+                updateNotificationButton();
+                document.querySelectorAll("[data-open-form]").forEach((button) => button.addEventListener("click", () => openForm(null)));
+                document.querySelectorAll(".nav-item").forEach((button) => button.addEventListener("click", () => {
+                    state.filter = button.dataset.filter;
+                    render();
+                }));
+                el("searchInput").addEventListener("input", (event) => {
+                    state.query = event.target.value;
+                    render();
+                    el("searchInput").focus();
+                });
+                el("taskList").addEventListener("click", onTaskListClick);
+                el("taskImages").addEventListener("change", (event) => addSelectedImages(event.target.files));
+                el("imagePreviewList").addEventListener("click", (event) => {
+                    const button = event.target.closest("[data-remove-image]");
+                    if (button) setFormImages(state.images.filter((_, index) => index !== Number(button.dataset.removeImage)));
+                });
+                form.addEventListener("submit", saveForm);
+                el("notificationButton").addEventListener("click", enableNotifications);
+                el("closeDialog").addEventListener("click", () => dialog.close());
+                el("cancelDialog").addEventListener("click", () => dialog.close());
+                dialog.addEventListener("click", (event) => {
+                    if (event.target === dialog) dialog.close();
+                });
+                window.setInterval(checkReminders, 30000);
+                document.addEventListener("visibilitychange", () => {
+                    if (!document.hidden) checkReminders();
+                });
+                checkReminders();
+            }
+
+            initialize();
+        })();
+    </script>
+</body>
+</html>
